@@ -28,6 +28,10 @@ class MultiQuestionRequest extends FormRequest
                 $questions[$index]['question_text'] = HtmlSanitizer::sanitize($question['question_text']);
             }
 
+            if (is_array($question) && array_key_exists('explanation', $question)) {
+                $questions[$index]['explanation'] = HtmlSanitizer::sanitize($question['explanation']);
+            }
+
             if (is_array($question) && is_array($question['options'] ?? null)) {
                 $questions[$index]['options'] = array_map(
                     fn ($option) => is_string($option) ? OptionContent::normalize($option) : $option,
