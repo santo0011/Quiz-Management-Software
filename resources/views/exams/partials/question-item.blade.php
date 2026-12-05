@@ -75,7 +75,7 @@
             </div>
             <div>
                 <strong>Explanation</strong>
-                <p class="math-content mb-0">{{ $question->explanation }}</p>
+                <div class="math-content mb-0">{!! \App\Support\HtmlSanitizer::sanitize($question->explanation) !!}</div>
             </div>
         </div>
     @endif

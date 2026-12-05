@@ -22,6 +22,9 @@
         data-math-textarea
     >{{ $mathValue }}</textarea>
     @unless ($mathReadonly)
+        <div class="math-field-equation-preview" data-math-preview hidden aria-live="polite"></div>
+    @endunless
+    @unless ($mathReadonly)
     <button type="button" class="math-toolbar-toggle" data-math-toggle aria-label="Math tools" title="Math tools">
         <i class="bi bi-123"></i>
     </button>

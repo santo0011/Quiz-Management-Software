@@ -110,13 +110,13 @@
         </div>
         <div class="question-card-body">
             <label for="explanation" class="form-label">Explanation <span class="text-muted fw-normal">(optional · only Branch &amp; Teacher can see this)</span></label>
-            @include('partials.math-editor', [
+            @include('partials.summary-editor', [
                 'mathId' => 'explanation',
                 'mathName' => 'explanation',
                 'mathValue' => old('explanation', $question->explanation),
                 'mathPlaceholder' => 'Enter explanation text or math expression...',
-                'mathRows' => 2,
-                'mathRequired' => false,
+                'mathRows' => 4,
+                'mathMode' => true,
             ])
         </div>
     </section>

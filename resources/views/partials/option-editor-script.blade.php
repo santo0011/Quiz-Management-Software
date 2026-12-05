@@ -654,7 +654,7 @@
                 return;
             }
             if (! window.MathJax) {
-                window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] } };
+                window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] } };
             }
             var script = document.createElement('script');
             script.async = true;

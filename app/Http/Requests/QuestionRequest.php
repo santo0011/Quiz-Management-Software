@@ -21,6 +21,10 @@ class QuestionRequest extends FormRequest
             $this->merge(['question_text' => HtmlSanitizer::sanitize($this->input('question_text'))]);
         }
 
+        if ($this->has('explanation')) {
+            $this->merge(['explanation' => HtmlSanitizer::sanitize($this->input('explanation'))]);
+        }
+
         if (is_array($this->input('options'))) {
             $this->merge(['options' => array_map(
                 fn ($option) => is_string($option) ? OptionContent::normalize($option) : $option,
