@@ -127,7 +127,7 @@
                             </div>
                         </div>
                         <div class="summary-collapsible">
-                            <div class="passage-preview math-content summary-collapsible-body">{!! \App\Support\HtmlSanitizer::sanitize($group->content) !!}</div>
+                            <div class="passage-preview math-content summary-collapsible-body">{!! \App\Support\MathContent::sanitizeForDisplay($group->content) !!}</div>
                             <button type="button" class="btn btn-sm btn-soft summary-toggle-btn" hidden aria-expanded="false">
                                 <i class="bi bi-chevron-down summary-toggle-icon"></i>
                                 <span class="summary-toggle-label">Read More</span>
@@ -146,7 +146,7 @@
 
     @push('scripts')
         <script>
-            window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] } };
+            window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }, options: { ignoreHtmlClass: 'tex2jax_ignore' } };
         </script>
         <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 

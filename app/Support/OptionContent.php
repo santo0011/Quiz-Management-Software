@@ -82,7 +82,7 @@ class OptionContent
             $plainText = self::inlineMathDelimiters((string) $value);
             $plainText = preg_replace('/\s*\R\s*/u', ' ', $plainText) ?? $plainText;
 
-            return e($plainText);
+            return MathContent::protectCurrencyDollars(e($plainText));
         }
 
         $html = HtmlSanitizer::sanitize($value, self::EXCLUDED_TAGS);
@@ -93,7 +93,7 @@ class OptionContent
         // inline before every option preview is rendered.
         $html = self::inlineMathDelimiters($html);
 
-        return self::markInlineMathImages(self::mergeParagraphs($html));
+        return MathContent::protectCurrencyDollars(self::markInlineMathImages(self::mergeParagraphs($html)));
     }
 
     /**

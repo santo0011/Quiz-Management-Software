@@ -80,7 +80,7 @@
                             <h3 class="question-item-text">{{ $group->title }}</h3>
                         </div>
                     </div>
-                    <div class="passage-preview">{!! \App\Support\HtmlSanitizer::sanitize($group->content) !!}</div>
+                    <div class="passage-preview">{!! \App\Support\MathContent::sanitizeForDisplay($group->content) !!}</div>
                     <div class="passage-group-questions">
                         @foreach ($group->questions as $question)
                             @include('results.partials.answer-item', ['question' => $question, 'questionNumber' => $questionNumbers[$question->id] ?? null, 'answer' => $answersByQuestion->get($question->id), 'itemIndex' => $loop->index])
@@ -95,7 +95,7 @@
 
 @push('scripts')
     <script>
-        window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] } };
+        window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }, options: { ignoreHtmlClass: 'tex2jax_ignore' } };
     </script>
     <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 @endpush

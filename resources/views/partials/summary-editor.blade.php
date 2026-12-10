@@ -88,7 +88,7 @@
 @once
     @push('scripts')
         <script>
-            window.MathJax = window.MathJax || { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] } };
+            window.MathJax = window.MathJax || { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }, options: { ignoreHtmlClass: 'tex2jax_ignore' } };
         </script>
         <script>
             if (! document.querySelector('script[src*="mathjax@3/es5/tex-mml-chtml.js"]')) {

@@ -15,7 +15,7 @@
                     </span>
                 @endif
             </div>
-            <div class="math-content passage-preview question-item-text">{!! \App\Support\HtmlSanitizer::sanitize($question->question_text) !!}</div>
+            <div class="math-content passage-preview question-item-text">{!! \App\Support\MathContent::sanitizeForDisplay($question->question_text) !!}</div>
         </div>
     </div>
 
@@ -39,7 +39,7 @@
             <div class="explanation-icon"><i class="bi bi-lightbulb-fill"></i></div>
             <div>
                 <strong>Explanation</strong>
-                <div class="math-content mb-0">{!! \App\Support\HtmlSanitizer::sanitize($question->explanation) !!}</div>
+                <div class="math-content mb-0">{!! \App\Support\MathContent::sanitizeForDisplay($question->explanation) !!}</div>
             </div>
         </div>
     @endif

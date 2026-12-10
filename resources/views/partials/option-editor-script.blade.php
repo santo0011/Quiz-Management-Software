@@ -770,7 +770,7 @@
                 return;
             }
             if (! window.MathJax) {
-                window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] } };
+                window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }, options: { ignoreHtmlClass: 'tex2jax_ignore' } };
             }
             var script = document.createElement('script');
             script.async = true;

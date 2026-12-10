@@ -34,7 +34,7 @@
                         <h3 class="question-item-text">{{ $group->title }}</h3>
                     </div>
                 </div>
-                <div class="passage-preview math-content">{!! \App\Support\HtmlSanitizer::sanitize($group->content) !!}</div>
+                <div class="passage-preview math-content">{!! \App\Support\MathContent::sanitizeForDisplay($group->content) !!}</div>
                 <div class="passage-group-questions">
                     @foreach ($group->questions as $question)
                         @include('results.partials.answer-item', ['question' => $question, 'questionNumber' => $questionNumbers[$question->id] ?? null, 'answer' => $answersByQuestion->get($question->id), 'itemIndex' => $loop->index, 'selectedLabel' => $selectedLabel ?? null])
