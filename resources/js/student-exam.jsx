@@ -149,7 +149,7 @@ const RichHtml = memo(function RichHtml({ html, className }) {
                 fragment.appendChild(document.createTextNode(value.slice(cursor)));
             }
             textNode.replaceWith(fragment);
-        }
+        });
 
         return template.innerHTML;
     }, [html]);
