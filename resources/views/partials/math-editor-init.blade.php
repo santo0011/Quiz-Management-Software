@@ -8,8 +8,54 @@
             const toggleBtn = wrap.querySelector('[data-math-toggle]');
             const toolbar = wrap.querySelector('[data-math-toolbar]');
             const closeBtn = wrap.querySelector('[data-math-close]');
+            const preview = wrap.querySelector('[data-math-preview]');
 
             if (!textarea || !toggleBtn || !toolbar) return;
+
+            if (preview) {
+                let previewTimer;
+                const updatePreview = () => {
+                    const value = textarea.value.trim();
+                    const displayStart = value.indexOf('\\[');
+                    const displayEnd = displayStart >= 0 ? value.indexOf('\\]', displayStart + 2) : -1;
+                    const inlineStart = value.indexOf('\\(');
+                    const inlineEnd = inlineStart >= 0 ? value.indexOf('\\)', inlineStart + 2) : -1;
+                    let math = '';
+
+                    if (displayStart >= 0 && displayEnd >= 0) {
+                        math = value.slice(displayStart, displayEnd + 2);
+                    } else if (inlineStart >= 0 && inlineEnd >= 0) {
+                        math = value.slice(inlineStart, inlineEnd + 2);
+                    } else if (/\\(?:frac|sqrt|sum|int|overline|overrightarrow)\b|[\^_]/.test(value)) {
+                        math = '\\[' + value + '\\]';
+                    }
+
+                    if (!math) {
+                        window.MathJax?.typesetClear?.([preview]);
+                        preview.hidden = true;
+                        preview.textContent = '';
+                        return;
+                    }
+
+                    preview.textContent = math;
+                    preview.hidden = false;
+                    const typeset = (attemptsRemaining) => {
+                        if (window.MathJax?.typesetPromise) {
+                            window.MathJax.typesetClear?.([preview]);
+                            window.MathJax.typesetPromise([preview]).catch(() => {});
+                        } else if (attemptsRemaining > 0) {
+                            window.setTimeout(() => typeset(attemptsRemaining - 1), 100);
+                        }
+                    };
+                    typeset(80);
+                };
+
+                textarea.addEventListener('input', () => {
+                    window.clearTimeout(previewTimer);
+                    previewTimer = window.setTimeout(updatePreview, 180);
+                });
+                updatePreview();
+            }
 
             // Toggle toolbar visibility
             toggleBtn.addEventListener('click', (e) => {

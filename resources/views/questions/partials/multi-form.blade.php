@@ -27,7 +27,7 @@
                     <div class="question-card-body">
                         <div class="question-field-group">
                             <label class="form-label">Question Text</label>
-                            <div class="math-content passage-preview">{!! \App\Support\HtmlSanitizer::sanitize($existingQuestion->question_text) !!}</div>
+                            <div class="math-content passage-preview question-text-content">{!! \App\Support\HtmlSanitizer::sanitize($existingQuestion->question_text) !!}</div>
                         </div>
 
                         <div class="row g-2 question-meta-row">
@@ -62,12 +62,7 @@
                         @if ($existingQuestion->explanation)
                             <div class="question-explanation-field">
                                 <label class="form-label">Explanation</label>
-                                @include('partials.math-editor', [
-                                    'mathId' => 'existing_q' . $existingQuestion->id . '_explanation',
-                                    'mathValue' => $existingQuestion->explanation,
-                                    'mathRows' => 1,
-                                    'mathReadonly' => true,
-                                ])
+                                <div class="math-content passage-preview">{!! \App\Support\HtmlSanitizer::sanitize($existingQuestion->explanation) !!}</div>
                             </div>
                         @endif
                     </div>
@@ -173,13 +168,13 @@
 
                     <div class="question-explanation-field">
                         <label class="form-label">Explanation <span class="text-muted fw-normal">(optional · only Branch &amp; Teacher can see this)</span></label>
-                        @include('partials.math-editor', [
+                        @include('partials.summary-editor', [
                             'mathId' => $formKey . '_q' . $qIndex . '_explanation',
                             'mathName' => 'questions[' . $qIndex . '][explanation]',
                             'mathValue' => $oldQ['explanation'] ?? '',
                             'mathPlaceholder' => 'Enter explanation text or math expression...',
-                            'mathRows' => 1,
-                            'mathRequired' => false,
+                            'mathRows' => 3,
+                            'mathMode' => true,
                         ])
                     </div>
                 </div>
@@ -214,7 +209,7 @@
             rendering shouldn't depend on that; load it unconditionally.
         --}}
         <script>
-            window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] } };
+            window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] } };
         </script>
         <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     @endonce
@@ -594,7 +589,7 @@
                         </div>
                         <div class="question-explanation-field">
                             <label class="form-label">Explanation <span class="text-muted fw-normal">(optional · only Branch &amp; Teacher can see this)</span></label>
-                            ${mathFieldHtml(`questions[${qIdx}][explanation]`, { rows: 1, placeholder: 'Enter explanation text or math expression...' })}
+                            ${richFieldHtml(`questions[${qIdx}][explanation]`, { rows: 3, placeholder: 'Enter explanation text or math expression...' })}
                         </div>
                     </div>
                 `;

@@ -87,6 +87,17 @@
 
 @once
     @push('scripts')
+        <script>
+            window.MathJax = window.MathJax || { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] } };
+        </script>
+        <script>
+            if (! document.querySelector('script[src*="mathjax@3/es5/tex-mml-chtml.js"]')) {
+                var mathJaxScript = document.createElement('script');
+                mathJaxScript.async = true;
+                mathJaxScript.src = 'https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js';
+                document.head.appendChild(mathJaxScript);
+            }
+        </script>
         <script src="https://cdn.ckeditor.com/ckeditor5/41.4.2/classic/ckeditor.js"></script>
         <script>
             (function () {
@@ -133,6 +144,57 @@
                         view: 'u',
                         model: { key: 'underline', value: true }
                     });
+                }
+
+                function mathMlToLatex(node) {
+                    if (!node) return '';
+                    var tag = node.localName ? node.localName.toLowerCase() : '';
+                    var children = Array.from(node.children || []);
+                    var childLatex = function (child) { return mathMlToLatex(child); };
+
+                    if (tag === 'mfrac' || tag === 'mjx-mfrac') {
+                        if (tag === 'mjx-mfrac') {
+                            var numerator = node.querySelector('mjx-num');
+                            var denominator = node.querySelector('mjx-den');
+                            if (numerator && denominator) {
+                                return '\\frac{' + childLatex(numerator) + '}{' + childLatex(denominator) + '}';
+                            }
+                        }
+                        return '\\frac{' + childLatex(children[0]) + '}{' + childLatex(children[1]) + '}';
+                    }
+                    if (tag === 'msup' || tag === 'mjx-msup') {
+                        return childLatex(children[0]) + '^{' + childLatex(children[1]) + '}';
+                    }
+                    if (tag === 'msub' || tag === 'mjx-msub') {
+                        return childLatex(children[0]) + '_{' + childLatex(children[1]) + '}';
+                    }
+                    if (tag === 'msqrt' || tag === 'mjx-msqrt') {
+                        return '\\sqrt{' + children.map(childLatex).join('') + '}';
+                    }
+                    if (tag === 'mroot') {
+                        return '\\sqrt[' + childLatex(children[1]) + ']{' + childLatex(children[0]) + '}';
+                    }
+                    if (tag === 'mtext') return node.textContent || '';
+                    if (children.length) return children.map(childLatex).join('');
+                    return node.textContent || '';
+                }
+
+                function restoreMathJaxClipboard(html) {
+                    var parsed = new DOMParser().parseFromString(html, 'text/html');
+                    var containers = Array.from(parsed.body.querySelectorAll('mjx-container'));
+
+                    if (containers.length === 0) return null;
+
+                    containers.forEach(function (container) {
+                        var mathNode = container.querySelector('mjx-assistive-mml math') || container.querySelector('mjx-math');
+                        var latex = mathMlToLatex(mathNode).trim();
+                        if (! latex) return;
+
+                        var display = container.getAttribute('display') === 'true';
+                        container.replaceWith(parsed.createTextNode(display ? '\\[' + latex + '\\]' : '\\(' + latex + '\\)'));
+                    });
+
+                    return parsed.body.innerHTML;
                 }
 
                 function initUnderlineToolFor(editor) {
@@ -505,6 +567,12 @@
                     input.removeAttribute('id');
                     input.removeAttribute('name');
                     panel.querySelector('[data-math-input-wrap]').removeAttribute('data-math-id');
+                    var doneActions = document.createElement('div');
+                    doneActions.className = 'question-math-actions';
+                    doneActions.innerHTML = '<button type="button" class="btn btn-sm btn-primary" data-question-math-done><i class="bi bi-check2"></i> Done</button>';
+                    panel.appendChild(doneActions);
+                    var equationPreview = container.querySelector('.ckeditor-pasted-equation-preview');
+                    var previewContent = equationPreview ? equationPreview.querySelector('[data-equation-preview-content]') : null;
 
                     // Appending it lets math-editor-init's MutationObserver wire the
                     // 123 toggle and symbol buttons, exactly as for an Answer Option.
@@ -535,7 +603,31 @@
                             return;
                         }
 
-                        var text = /[\\^_]/.test(value) ? '\\(' + value + '\\)' : value;
+                        var displayMatch = value.match(/^\\\[([\s\S]*?)\\\]$/);
+                        var inlineMatch = value.match(/^\\\(([\s\S]*?)\\\)$/);
+                        var text;
+
+                        if (displayMatch) {
+                            text = '\\[' + displayMatch[1].trim() + '\\]';
+                        } else if (inlineMatch) {
+                            text = '\\(' + inlineMatch[1].trim() + '\\)';
+                        } else {
+                            text = /[\\^_]/.test(value) ? '\\(' + value + '\\)' : value;
+                        }
+
+                        if (previewContent) {
+                            previewContent.textContent = text;
+                            equationPreview.hidden = false;
+                            var renderPreview = function (attemptsRemaining) {
+                                if (window.MathJax && window.MathJax.typesetPromise) {
+                                    window.MathJax.typesetClear && window.MathJax.typesetClear([previewContent]);
+                                    window.MathJax.typesetPromise([previewContent]).catch(function () {});
+                                } else if (attemptsRemaining > 0) {
+                                    window.setTimeout(function () { renderPreview(attemptsRemaining - 1); }, 100);
+                                }
+                            };
+                            renderPreview(80);
+                        }
 
                         editor.model.change(function (writer) {
                             if (! editorTouched) {
@@ -573,7 +665,7 @@
                             btn.setAttribute('aria-pressed', active ? 'true' : 'false');
                         });
 
-                        editor.ui.element.style.display = isMath ? 'none' : '';
+                        editor.ui.view.element.style.display = isMath ? 'none' : '';
                         panel.hidden = ! isMath;
                         panel.querySelector('[data-math-toolbar]').hidden = true;
 
@@ -591,6 +683,10 @@
                             e.preventDefault();
                             setMode(btn.dataset.mode);
                         }
+                    });
+
+                    doneActions.querySelector('[data-question-math-done]').addEventListener('click', function () {
+                        setMode('text');
                     });
 
                     input.addEventListener('keydown', function (e) {
@@ -646,6 +742,56 @@
                                 textarea.ckeditorInstance = editor;
                                 initUnderlineToolFor(editor);
                                 initMathToolFor(textarea, editor);
+
+                                editor.editing.view.document.on('clipboardInput', function (event, data) {
+                                    var html = data.dataTransfer.getData('text/html') || '';
+                                    if (! /mjx-container/i.test(html)) return;
+
+                                    var restoredHtml = restoreMathJaxClipboard(html);
+                                    if (! restoredHtml) return;
+
+                                    event.stop();
+                                    var modelFragment = editor.data.parse(restoredHtml);
+                                    editor.model.change(function () {
+                                        editor.model.insertContent(modelFragment);
+                                    });
+                                }, { priority: 'high' });
+
+                                var equationPreview = document.createElement('div');
+                                equationPreview.className = 'ckeditor-pasted-equation-preview';
+                                equationPreview.hidden = true;
+                                equationPreview.innerHTML = '<div class="small text-muted mb-2">Equation preview</div><div data-equation-preview-content></div>';
+                                var editable = editor.ui.view.element;
+                                editable.insertAdjacentElement('afterend', equationPreview);
+                                var previewContent = equationPreview.querySelector('[data-equation-preview-content]');
+
+                                editor.editing.view.document.on('clipboardInput', function (event, data) {
+                                    var pastedText = data.dataTransfer.getData('text/plain') || '';
+                                    var displayStart = pastedText.indexOf('\\[');
+                                    var displayEnd = displayStart >= 0 ? pastedText.indexOf('\\]', displayStart + 2) : -1;
+                                    var inlineStart = pastedText.indexOf('\\(');
+                                    var inlineEnd = inlineStart >= 0 ? pastedText.indexOf('\\)', inlineStart + 2) : -1;
+                                    var equationText = displayStart >= 0 && displayEnd >= 0
+                                        ? pastedText.slice(displayStart, displayEnd + 2)
+                                        : (inlineStart >= 0 && inlineEnd >= 0 ? pastedText.slice(inlineStart, inlineEnd + 2) : '');
+                                    if (! equationText) return;
+
+                                    previewContent.textContent = equationText;
+                                    equationPreview.hidden = false;
+                                    var renderPreview = function (attemptsRemaining) {
+                                        if (window.MathJax && window.MathJax.typesetPromise) {
+                                            window.MathJax.typesetClear && window.MathJax.typesetClear([previewContent]);
+                                            window.MathJax.typesetPromise([previewContent]).catch(function () {});
+                                        } else if (attemptsRemaining > 0) {
+                                            window.setTimeout(function () { renderPreview(attemptsRemaining - 1); }, 100);
+                                        }
+                                    };
+                                    if (window.MathJax && window.MathJax.startup && window.MathJax.startup.promise) {
+                                        window.MathJax.startup.promise.then(function () { renderPreview(0); });
+                                    } else {
+                                        renderPreview(80);
+                                    }
+                                });
 
                                 if (textarea.hasAttribute('data-math-mode')) {
                                     initMathModeFor(textarea, editor, form);

@@ -39,7 +39,7 @@
             <div class="explanation-icon"><i class="bi bi-lightbulb-fill"></i></div>
             <div>
                 <strong>Explanation</strong>
-                <p class="math-content mb-0">{{ $question->explanation }}</p>
+                <div class="math-content mb-0">{!! \App\Support\HtmlSanitizer::sanitize($question->explanation) !!}</div>
             </div>
         </div>
     @endif

@@ -677,7 +677,7 @@ function enableExamCopyProtection() {
 
 const root = document.getElementById('student-exam-root');
 if (root) {
-    window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] } };
+    window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] } };
     const script = document.createElement('script');
     script.src = 'https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js';
     script.async = true;
