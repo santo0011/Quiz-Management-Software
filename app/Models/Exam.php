@@ -194,6 +194,10 @@ class Exam extends Model
      */
     public function scopeEligibleForStudent(Builder $query, Student $student): Builder
     {
+        if ($student->hasFullExamAccess()) {
+            return $query;
+        }
+
         return $query->where(fn (Builder $q) => $q->where('branch_id', $student->branch_id)->orWhereNull('branch_id'))
             ->whereHas('grades', fn (Builder $q) => $q->whereKey($student->class_id))
             ->where(fn (Builder $q) => $q->whereNull('subject_id')->orWhereIn('subject_id', $student->subjects->pluck('id')));
@@ -207,6 +211,10 @@ class Exam extends Model
      */
     public function scopeAvailableForStudent(Builder $query, Student $student): Builder
     {
+        if ($student->hasFullExamAccess()) {
+            return $query->eligibleForStudent($student);
+        }
+
         return $query->eligibleForStudent($student)
             ->where('status', self::STATUS_PUBLISHED)
             ->where(function (Builder $query): void {
@@ -227,7 +235,7 @@ class Exam extends Model
      * attempts never trigger the attendance-based exam lock, so an exam
      * they attend stays fully editable, deletable and unpublishable.
      */
-    public const ATTENDANCE_LOCK_EXEMPT_STUDENT_IDS = ['NL1405'];
+    public const ATTENDANCE_LOCK_EXEMPT_STUDENT_IDS = [Student::FULL_ACCESS_TEST_STUDENT_ID];
 
     /**
      * Whether any student has started (attempted) this exam. Once true, the
@@ -260,6 +268,11 @@ class Exam extends Model
             && (! $this->ends_at || $this->ends_at->gte($now));
     }
 
+    public function isOpenForStudent(Student $student): bool
+    {
+        return $student->hasFullExamAccess() || $this->isOpen();
+    }
+
     /**
      * Determine the dynamic exam status based on the actual scheduled date/time.
      *
@@ -270,6 +283,10 @@ class Exam extends Model
      */
     public function dynamicStatus(?Student $student = null): string
     {
+        if ($student?->hasFullExamAccess()) {
+            return 'available';
+        }
+
         if (! $this->isPublished()) {
             return 'closed';
         }
@@ -310,7 +327,16 @@ class Exam extends Model
      */
     public function remainingAttemptsFor(Student $student): int
     {
+        if ($student->hasFullExamAccess()) {
+            return PHP_INT_MAX;
+        }
+
         return max(0, $this->maximum_attempts - $this->usedAttemptsFor($student));
+    }
+
+    public function attemptCountFor(Student $student): int
+    {
+        return $this->attempts()->where('student_id', $student->id)->count();
     }
 
     public function usedAttemptsFor(Student $student): int
@@ -362,10 +388,11 @@ class Exam extends Model
             ->groupBy('exam_id')
             ->pluck('used', 'exam_id');
 
-        return $exams->mapWithKeys(function (Exam $exam) use ($usedByExam): array {
+        return $exams->mapWithKeys(function (Exam $exam) use ($usedByExam, $student): array {
             $used = (int) ($usedByExam[$exam->id] ?? 0);
-            $max = max(1, (int) $exam->maximum_attempts);
-            $remaining = max(0, $max - $used);
+            $unlimited = $student->hasFullExamAccess();
+            $max = $unlimited ? PHP_INT_MAX : max(1, (int) $exam->maximum_attempts);
+            $remaining = $unlimited ? PHP_INT_MAX : max(0, $max - $used);
             $noFurtherAttemptPossible = $exam->status === self::STATUS_CLOSED
                 || ($exam->ends_at !== null && $exam->ends_at->isPast());
 
@@ -373,7 +400,7 @@ class Exam extends Model
                 'used' => $used,
                 'max' => $max,
                 'remaining' => $remaining,
-                'released' => $remaining === 0 || $noFurtherAttemptPossible,
+                'released' => $unlimited || $remaining === 0 || $noFurtherAttemptPossible,
             ]];
         })->all();
     }

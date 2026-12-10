@@ -32,6 +32,7 @@ class ResultController extends Controller
 
         $attempts = ExamAttempt::with(['student', 'exam', 'schoolClass', 'branch'])
             ->where('status', 'submitted')
+            ->excludingFullAccessTestAccount()
             ->when($request->filled('search'), function ($query) use ($request): void {
                 $search = $request->string('search')->toString();
                 $query->where(function ($query) use ($search): void {
@@ -59,6 +60,7 @@ class ResultController extends Controller
     public function show(Request $request, ExamAttempt $attempt): View
     {
         abort_if($attempt->status !== 'submitted', 404);
+        abort_if($attempt->student?->hasFullExamAccess(), 404);
 
         return view('branch.results.show', [
             'branch' => $request->user()->branch,
@@ -79,6 +81,7 @@ class ResultController extends Controller
     public function send(Request $request, ExamAttempt $attempt): RedirectResponse
     {
         abort_if($attempt->status !== 'submitted', 404);
+        abort_if($attempt->student?->hasFullExamAccess(), 404);
 
         // A result (and its review) goes out exactly once; a failed attempt
         // never sets branch_result_sent_at, so it can still be retried.

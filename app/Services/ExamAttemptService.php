@@ -50,14 +50,14 @@ class ExamAttemptService
                 ->lockForUpdate()
                 ->count() + 1;
 
-            if ($attemptNumber > $exam->maximum_attempts) {
+            if (! $student->hasFullExamAccess() && $attemptNumber > $exam->maximum_attempts) {
                 throw ValidationException::withMessages([
                     'exam' => 'You have reached the maximum attempts for this exam.',
                 ]);
             }
 
             $expiresAt = now()->addMinutes($exam->duration_minutes);
-            if ($exam->ends_at && $exam->ends_at->lt($expiresAt)) {
+            if (! $student->hasFullExamAccess() && $exam->ends_at && $exam->ends_at->lt($expiresAt)) {
                 $expiresAt = $exam->ends_at;
             }
 
@@ -192,7 +192,9 @@ class ExamAttemptService
     {
         try {
             $attempt->loadMissing(['student', 'exam.subject', 'schoolClass', 'teacherRemarkBy']);
-            app(ZohoStudentService::class)->assignClassToAttempt($attempt);
+            if (! $attempt->student?->hasFullExamAccess()) {
+                app(ZohoStudentService::class)->assignClassToAttempt($attempt);
+            }
 
             $token = $attempt->result_pdf_token ?: Str::random(48);
             $path = "results/{$token}.pdf";
@@ -231,21 +233,29 @@ class ExamAttemptService
 
         // Branch exams are only for their own branch; the Student's Grade
         // must be one of the Exam's (possibly several) Grades.
-        if (($exam->branch_id !== null && $exam->branch_id !== $student->branch_id) || ! $exam->isAssignedToGrade($student->class_id)) {
+        if (! $student->hasFullExamAccess()
+            && (($exam->branch_id !== null && $exam->branch_id !== $student->branch_id)
+                || ! $exam->isAssignedToGrade($student->class_id))) {
             throw ValidationException::withMessages(['exam' => 'This exam is not assigned to your class.']);
         }
 
-        if ($exam->subject_id !== null && ! $student->subjects()->where('subjects.id', $exam->subject_id)->exists()) {
+        if (! $student->hasFullExamAccess()
+            && $exam->subject_id !== null
+            && ! $student->subjects()->where('subjects.id', $exam->subject_id)->exists()) {
             throw ValidationException::withMessages(['exam' => 'This exam is not assigned to your subject.']);
         }
 
-        if (! $exam->isOpen()) {
+        if (! $exam->isOpenForStudent($student)) {
             throw ValidationException::withMessages(['exam' => 'This exam is not currently available.']);
         }
     }
 
     private function ensureStudentHasAttemptsRemaining(Exam $exam, Student $student): void
     {
+        if ($student->hasFullExamAccess()) {
+            return;
+        }
+
         if ($exam->remainingAttemptsFor($student) <= 0) {
             throw ValidationException::withMessages(['exam' => 'You have reached the maximum attempts for this exam.']);
         }

@@ -85,6 +85,8 @@ class StudentController extends Controller
     private function siblingStudents(Request $request, Student $student): \Illuminate\Support\Collection
     {
         return Student::where('guardian_email', $request->user('guardian')->email)
+            ->where(fn ($query) => $query->whereNull('zoho_student_id')
+                ->orWhere('zoho_student_id', '<>', Student::FULL_ACCESS_TEST_STUDENT_ID))
             ->orderBy('student_name')
             ->get();
     }
@@ -99,7 +101,9 @@ class StudentController extends Controller
         $guardianEmail = $request->user('guardian')->email;
 
         abort_if(
-            $student->guardian_email === null || $student->guardian_email !== $guardianEmail,
+            $student->hasFullExamAccess()
+                || $student->guardian_email === null
+                || $student->guardian_email !== $guardianEmail,
             403,
             'This student is not linked to your guardian account.'
         );
