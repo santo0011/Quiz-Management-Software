@@ -17,7 +17,7 @@ class ExamController extends Controller
         $student = $request->user('student')->load(['branch', 'schoolClass', 'subjects']);
 
         $baseExamQuery = Exam::eligibleForStudent($student)
-            ->where('status', Exam::STATUS_PUBLISHED);
+            ->when(! $student->hasFullExamAccess(), fn ($query) => $query->where('status', Exam::STATUS_PUBLISHED));
 
         $publishedExams = (clone $baseExamQuery)
             ->withCount('questions')
@@ -75,7 +75,7 @@ class ExamController extends Controller
         abort_if(! $student->isActive(), 403, 'Your student account has been deactivated.');
         abort_if($student->branch && ! $student->branch->isActive(), 403, 'Your branch has been deactivated.');
         abort_unless(Exam::eligibleForStudent($student)->whereKey($exam->id)->exists(), 403);
-        abort_if(! $exam->isOpen(), 403);
+        abort_if(! $exam->isOpenForStudent($student), 403);
 
         $hasActiveAttempt = ExamAttempt::where('exam_id', $exam->id)
             ->where('student_id', $student->id)
@@ -116,10 +116,10 @@ class ExamController extends Controller
             ->with('schoolClass')
             // Exclude exams whose Attempt Limit the student has used up (a
             // limit of 1 hides it after the first submission, as before).
-            ->whereRaw(
+            ->when(! $student->hasFullExamAccess(), fn ($query) => $query->whereRaw(
                 '(select count(*) from exam_attempts where exam_attempts.exam_id = exams.id and exam_attempts.student_id = ? and exam_attempts.status = ?) < exams.maximum_attempts',
                 [$student->id, 'submitted']
-            )
+            ))
             ->latest()
             ->paginate(12)
             ->withQueryString();
@@ -142,6 +142,7 @@ class ExamController extends Controller
         $student = $request->user('student')->load(['branch', 'schoolClass', 'subjects']);
 
         $exams = Exam::eligibleForStudent($student)
+            ->when($student->hasFullExamAccess(), fn ($query) => $query->whereRaw('1 = 0'))
             ->where('status', Exam::STATUS_PUBLISHED)
             ->where('starts_at', '>', now())
             // Exclude exams the student has already submitted
@@ -230,7 +231,7 @@ class ExamController extends Controller
                 'student' => $student->load(['branch', 'schoolClass']),
                 'attempt' => $attempt,
                 'summary' => $summary,
-                'canTakeNextAttempt' => $attempt->exam->isOpen() && $summary['remaining'] > 0,
+                'canTakeNextAttempt' => $attempt->exam->isOpenForStudent($student) && $summary['remaining'] > 0,
             ]);
         }
 

@@ -14,7 +14,7 @@ class DashboardController extends Controller
         $student = auth('student')->user()->load(['branch', 'schoolClass']);
 
         $baseExamQuery = Exam::eligibleForStudent($student)
-            ->where('status', Exam::STATUS_PUBLISHED);
+            ->when(! $student->hasFullExamAccess(), fn ($query) => $query->where('status', Exam::STATUS_PUBLISHED));
 
         $publishedExams = (clone $baseExamQuery)
             ->withCount('questions')
@@ -24,16 +24,18 @@ class DashboardController extends Controller
 
         // Categorize exams by time window
         $availableExams = $publishedExams
-            ->filter(fn (Exam $exam) => $exam->isOpen())
+            ->filter(fn (Exam $exam) => $exam->isOpenForStudent($student))
             ->filter(fn (Exam $exam) => $exam->remainingAttemptsFor($student) > 0)
             ->values();
 
         $upcomingExams = $publishedExams
+            ->filter(fn () => ! $student->hasFullExamAccess())
             ->filter(fn (Exam $exam) => ! $exam->isOpen() && $exam->starts_at && $exam->starts_at->isFuture())
             ->filter(fn (Exam $exam) => $exam->remainingAttemptsFor($student) > 0)
             ->values();
 
         $expiredExams = $publishedExams
+            ->filter(fn () => ! $student->hasFullExamAccess())
             ->filter(fn (Exam $exam) => $exam->ends_at && $exam->ends_at->isPast())
             ->values();
 

@@ -45,20 +45,24 @@
                 <div class="empty-state">
                     <i class="bi bi-journal-check"></i>
                     <h3>No exams available right now</h3>
-                    <p>Published exams for your grade will appear here during their scheduled time.</p>
+                    <p>{{ $student->hasFullExamAccess() ? 'Exams will appear here for testing.' : 'Published exams for your grade will appear here during their scheduled time.' }}</p>
                 </div>
             @else
                 <div class="student-exam-grid-2">
                     @foreach ($availableExams as $exam)
                         <article class="exam-card">
-                            <span class="status-badge status-published">Available</span>
+                            @if ($student->hasFullExamAccess() && $exam->status !== \App\Models\Exam::STATUS_PUBLISHED)
+                                <span class="status-badge status-upcoming">{{ ucfirst($exam->status) }} · Test access</span>
+                            @else
+                                <span class="status-badge status-published">Available</span>
+                            @endif
                             <h3>{{ $exam->title }}</h3>
                             <p>{{ $exam->description ?: 'Read the instructions and begin when ready.' }}</p>
                             <dl>
-                                <div><dt>Ends</dt><dd>{{ $exam->ends_at?->format('d M Y, h:i A') }}</dd></div>
+                                <div><dt>Ends</dt><dd>{{ $student->hasFullExamAccess() ? 'No schedule limit' : ($exam->ends_at?->format('d M Y, h:i A') ?? '—') }}</dd></div>
                                 <div><dt>Duration</dt><dd>{{ $exam->duration_minutes }} min</dd></div>
                                 <div><dt>Questions</dt><dd>{{ $exam->questions_count }}</dd></div>
-                                <div><dt>Attempts Left</dt><dd>{{ $exam->remainingAttemptsFor($student) }}</dd></div>
+                                <div><dt>Attempts Left</dt><dd>{{ $student->hasFullExamAccess() ? 'Unlimited' : $exam->remainingAttemptsFor($student) }}</dd></div>
                             </dl>
                             <a href="{{ route('student.exams.show', $exam) }}" class="btn btn-primary w-100">
                                 <i class="bi bi-play-circle-fill"></i>
@@ -114,7 +118,7 @@
                             <strong>{{ $attempt->exam?->title }}</strong>
                             <span>
                                 {{ $attempt->submitted_at?->format('d M Y') }}
-                                @if (($attempt->exam?->maximum_attempts ?? 1) > 1)
+                                @if ($student->hasFullExamAccess() || ($attempt->exam?->maximum_attempts ?? 1) > 1)
                                     · Attempt {{ $attempt->attemptLabel() }}
                                 @endif
                             </span>

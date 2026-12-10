@@ -23,12 +23,12 @@
 
         <div class="student-section-header">
             <div>
-                <span>{{ $student->schoolClass?->name ?? $student->class }}</span>
+                <span>{{ $student->hasFullExamAccess() ? 'Full access test account' : ($student->schoolClass?->name ?? $student->class) }}</span>
                 <h2>{{ $exam->title }}</h2>
             </div>
 
             <span class="status-badge status-published">
-                {{ $remainingAttempts }} attempts left
+                {{ $student->hasFullExamAccess() ? 'Unlimited attempts' : $remainingAttempts.' attempts left' }}
             </span>
         </div>
 
@@ -82,8 +82,13 @@
                 </div>
                 <span>Attempted</span>
                 <strong>
-                    {{ max(0, $exam->maximum_attempts - $remainingAttempts) }}
-                    <small>/ {{ $exam->maximum_attempts }}</small>
+                    @if ($student->hasFullExamAccess())
+                        {{ $exam->attemptCountFor($student) }}
+                        <small>test attempts</small>
+                    @else
+                        {{ max(0, $exam->maximum_attempts - $remainingAttempts) }}
+                        <small>/ {{ $exam->maximum_attempts }}</small>
+                    @endif
                 </strong>
             </div>
 

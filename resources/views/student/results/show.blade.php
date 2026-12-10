@@ -18,7 +18,7 @@
                 <span>{{ $attempt->student?->student_name }}</span>
                 <h2>{{ $attempt->exam?->title }}</h2>
             </div>
-            @if (($attempt->exam?->maximum_attempts ?? 1) > 1)
+            @if ($student->hasFullExamAccess() || ($attempt->exam?->maximum_attempts ?? 1) > 1)
                 <span class="attempt-chip attempt-chip-lg">Attempt {{ $attempt->attemptLabel() }}</span>
             @endif
         </div>

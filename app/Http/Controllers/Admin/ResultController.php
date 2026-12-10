@@ -16,6 +16,7 @@ class ResultController extends Controller
         $branchId = $request->integer('branch_id') ?: null;
 
         $attempts = ExamAttempt::with(['student', 'exam', 'schoolClass'])
+            ->excludingFullAccessTestAccount()
             ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
             ->where('status', 'submitted')
             ->when($request->filled('search'), function ($query) use ($request): void {
@@ -41,6 +42,8 @@ class ResultController extends Controller
 
     public function show(Request $request, ExamAttempt $attempt): View
     {
+        abort_if($attempt->student?->hasFullExamAccess(), 404);
+
         return view('admin.results.show', [
             'selectedBranch' => $attempt->branch,
             'attempt' => $attempt->load(['student', 'exam', 'schoolClass', 'answers.question.options', 'answers.selectedOption']),

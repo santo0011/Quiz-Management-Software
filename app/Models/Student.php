@@ -7,6 +7,8 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 
 class Student extends Authenticatable
 {
+    public const FULL_ACCESS_TEST_STUDENT_ID = 'NL1405';
+
     protected $fillable = [
         'branch_id',
         'class_id',
@@ -48,6 +50,11 @@ class Student extends Authenticatable
     public function isActive(): bool
     {
         return $this->is_active;
+    }
+
+    public function hasFullExamAccess(): bool
+    {
+        return $this->zoho_student_id === self::FULL_ACCESS_TEST_STUDENT_ID;
     }
 
     public function branch()

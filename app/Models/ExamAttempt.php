@@ -95,7 +95,17 @@ class ExamAttempt extends Model
     {
         return $query
             ->where('status', 'submitted')
+            ->excludingFullAccessTestAccount()
             ->whereHas('student', fn (Builder $studentQuery) => $studentQuery->where('branch_id', $branchId ?? 0));
+    }
+
+    /** Exclude NL1405 testing data from shared staff result views and counts. */
+    public function scopeExcludingFullAccessTestAccount(Builder $query): Builder
+    {
+        return $query->whereHas('student', fn (Builder $studentQuery) => $studentQuery->where(function (Builder $studentQuery): void {
+            $studentQuery->whereNull('zoho_student_id')
+                ->orWhere('zoho_student_id', '<>', Student::FULL_ACCESS_TEST_STUDENT_ID);
+        }));
     }
 
     /**
@@ -105,6 +115,7 @@ class ExamAttempt extends Model
     {
         return $branchId !== null
             && $this->status === 'submitted'
+            && ! $this->student?->hasFullExamAccess()
             && (int) $this->student?->branch_id === $branchId;
     }
 
@@ -142,6 +153,10 @@ class ExamAttempt extends Model
      */
     public function attemptLabel(): string
     {
+        if ($this->student?->hasFullExamAccess()) {
+            return $this->attempt_number.'/Unlimited';
+        }
+
         $max = max((int) ($this->exam?->maximum_attempts ?? 1), (int) $this->attempt_number);
 
         return $this->attempt_number.'/'.$max;

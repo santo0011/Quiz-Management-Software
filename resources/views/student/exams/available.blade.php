@@ -16,7 +16,7 @@
             <div class="empty-state">
                 <i class="bi bi-journal-check"></i>
                 <h3>No exams available</h3>
-                <p>Published exams for your class will appear here during their scheduled time.</p>
+                <p>{{ $student->hasFullExamAccess() ? 'Exams will appear here for testing.' : 'Published exams for your class will appear here during their scheduled time.' }}</p>
             </div>
         @else
             <div class="student-exam-grid-2">
@@ -24,7 +24,9 @@
                     @php($remainingAttempts = $exam->remainingAttemptsFor($student))
                     @php($dynamicStatus = $exam->dynamic_status ?? $exam->dynamicStatus($student))
                     <article class="exam-card">
-                        @if ($dynamicStatus === 'upcoming')
+                        @if ($student->hasFullExamAccess() && $exam->status !== \App\Models\Exam::STATUS_PUBLISHED)
+                            <span class="status-badge status-upcoming">{{ ucfirst($exam->status) }} · Test access</span>
+                        @elseif ($dynamicStatus === 'upcoming')
                             <span class="status-badge status-upcoming">Upcoming</span>
                         @elseif ($dynamicStatus === 'expired')
                             <span class="status-badge status-closed">Expired</span>
@@ -36,11 +38,11 @@
                         <h3>{{ $exam->title }}</h3>
                         <p>{{ $exam->description ?: 'Read the instructions and begin when ready.' }}</p>
                         <dl>
-                            <div><dt>Grade</dt><dd>{{ $student->schoolClass?->name ?? $student->class }}</dd></div>
+                            <div><dt>Grade</dt><dd>{{ $student->hasFullExamAccess() ? ($exam->gradeNames() ?: 'All grades') : ($student->schoolClass?->name ?? $student->class) }}</dd></div>
                             <div><dt>Total Marks</dt><dd>{{ $exam->total_marks }}</dd></div>
                             <div><dt>Duration</dt><dd>{{ $exam->duration_minutes }} min</dd></div>
                             <div><dt>Questions</dt><dd>{{ $exam->questions_count }}</dd></div>
-                            <div><dt>Attempts Left</dt><dd>{{ $remainingAttempts }}</dd></div>
+                            <div><dt>Attempts Left</dt><dd>{{ $student->hasFullExamAccess() ? 'Unlimited' : $remainingAttempts }}</dd></div>
                         </dl>
                         @if ($dynamicStatus === 'upcoming')
                             <button class="btn btn-soft w-100" disabled>
