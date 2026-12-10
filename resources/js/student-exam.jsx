@@ -113,7 +113,48 @@ function updateStepsWithAnswer(steps, questionId, optionId) {
 // MathJax's typeset equations and re-decoded images, so only re-render when
 // the HTML itself changes.
 const RichHtml = memo(function RichHtml({ html, className }) {
-    return <div className={className} dangerouslySetInnerHTML={{ __html: html }} />;
+    const displayHtml = useMemo(() => {
+        const template = document.createElement('template');
+        template.innerHTML = html || '';
+
+        // MathJax may treat a pair of currency symbols in prose as a math
+        // delimiter (e.g. "$325 ... sells ... $350"). Keep literal currency
+        // signs in the same ignored span used for plain-text option previews.
+        const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
+        const textNodes = [];
+        let node;
+        while ((node = walker.nextNode())) {
+            if (node.nodeValue.includes('$')) textNodes.push(node);
+        }
+
+        textNodes.forEach((textNode) => {
+            const value = textNode.nodeValue;
+            const currencyDollar = /(?<!\\)\$/g;
+            const fragment = document.createDocumentFragment();
+            let cursor = 0;
+            let match;
+
+            while ((match = currencyDollar.exec(value))) {
+                if (match.index > cursor) {
+                    fragment.appendChild(document.createTextNode(value.slice(cursor, match.index)));
+                }
+                const dollar = document.createElement('span');
+                dollar.className = 'tex2jax_ignore';
+                dollar.textContent = '$';
+                fragment.appendChild(dollar);
+                cursor = match.index + match[0].length;
+            }
+
+            if (cursor < value.length) {
+                fragment.appendChild(document.createTextNode(value.slice(cursor)));
+            }
+            textNode.replaceWith(fragment);
+        }
+
+        return template.innerHTML;
+    }, [html]);
+
+    return <div className={className} dangerouslySetInnerHTML={{ __html: displayHtml }} />;
 });
 
 function QuestionOptions({ question, onSelect }) {
@@ -677,7 +718,7 @@ function enableExamCopyProtection() {
 
 const root = document.getElementById('student-exam-root');
 if (root) {
-    window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] } };
+    window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']], processEscapes: true }, options: { ignoreHtmlClass: 'tex2jax_ignore' } };
     const script = document.createElement('script');
     script.src = 'https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js';
     script.async = true;

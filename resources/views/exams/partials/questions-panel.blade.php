@@ -71,7 +71,7 @@
                             </div>
                         </div>
 
-                        <div class="passage-preview math-content">{{ Str::limit(strip_tags($group->content), 220) }}</div>
+                        <div class="passage-preview math-content tex2jax_ignore">{{ Str::limit(strip_tags($group->content), 220) }}</div>
 
                         <div class="modal fade" id="viewPassageModal{{ $group->id }}" tabindex="-1" aria-labelledby="viewPassageModalLabel{{ $group->id }}" aria-hidden="true">
                             <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -84,7 +84,7 @@
                                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                     </div>
                                     <div class="modal-body">
-                                        <div class="passage-preview math-content">{!! \App\Support\HtmlSanitizer::sanitize($group->content) !!}</div>
+                                        <div class="passage-preview math-content">{!! \App\Support\MathContent::sanitizeForDisplay($group->content) !!}</div>
                                     </div>
                                 </div>
                             </div>
@@ -122,7 +122,7 @@
 @once('mathjax')
     @push('scripts')
         <script>
-            window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] } };
+            window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }, options: { ignoreHtmlClass: 'tex2jax_ignore' } };
         </script>
         <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     @endpush

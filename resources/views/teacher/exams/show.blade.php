@@ -96,7 +96,7 @@
                             @if ($group->image_path)
                                 <img src="{{ Storage::disk('public')->url($group->image_path) }}" alt="{{ $group->title }}" class="img-fluid rounded mb-3" style="max-height: 320px;">
                             @endif
-                            <div class="passage-preview math-content">{!! \App\Support\HtmlSanitizer::sanitize($group->content) !!}</div>
+                            <div class="passage-preview math-content">{!! \App\Support\MathContent::sanitizeForDisplay($group->content) !!}</div>
 
                             <div class="passage-group-questions">
                                 @foreach ($group->questions as $question)
@@ -113,7 +113,7 @@
 
 @push('scripts')
     <script>
-        window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] } };
+        window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }, options: { ignoreHtmlClass: 'tex2jax_ignore' } };
     </script>
     <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 @endpush

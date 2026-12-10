@@ -27,7 +27,7 @@
                     <div class="question-card-body">
                         <div class="question-field-group">
                             <label class="form-label">Question Text</label>
-                            <div class="math-content passage-preview question-text-content">{!! \App\Support\HtmlSanitizer::sanitize($existingQuestion->question_text) !!}</div>
+                            <div class="math-content passage-preview question-text-content">{!! \App\Support\MathContent::sanitizeForDisplay($existingQuestion->question_text) !!}</div>
                         </div>
 
                         <div class="row g-2 question-meta-row">
@@ -62,7 +62,7 @@
                         @if ($existingQuestion->explanation)
                             <div class="question-explanation-field">
                                 <label class="form-label">Explanation</label>
-                                <div class="math-content passage-preview">{!! \App\Support\HtmlSanitizer::sanitize($existingQuestion->explanation) !!}</div>
+                                <div class="math-content passage-preview">{!! \App\Support\MathContent::sanitizeForDisplay($existingQuestion->explanation) !!}</div>
                             </div>
                         @endif
                     </div>
@@ -209,7 +209,7 @@
             rendering shouldn't depend on that; load it unconditionally.
         --}}
         <script>
-            window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] } };
+            window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }, options: { ignoreHtmlClass: 'tex2jax_ignore' } };
         </script>
         <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     @endonce
