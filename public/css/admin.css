@@ -3659,6 +3659,13 @@ body {
     border-radius: 999px;
 }
 
+/* MCQ answers stay on one horizontal line, including rich CKEditor content. */
+.exam-option .option-html {
+    min-width: 0;
+    white-space: nowrap;
+    overflow-x: auto;
+}
+
 .exam-option.selected {
     background: rgba(29, 111, 216, 0.08);
     border-color: #1d6fd8;
@@ -4802,10 +4809,28 @@ body.is-resizing-panels * {
 }
 
 .option-text {
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
     font-size: 0.92rem;
     color: var(--ink);
+    white-space: nowrap;
+    overflow-x: auto;
+}
+
+/* MathJax treats pasted fractions as display equations by default. In an
+   answer option they should flow inline with the rest of the option text. */
+.option-html mjx-container {
+    display: inline !important;
+    width: auto !important;
+    margin: 0 0.15em !important;
+    vertical-align: middle;
+}
+
+/* MathJax also marks its inner math node as display math; force that node
+   inline too, or each fraction still occupies its own row inside an option. */
+.option-html mjx-math {
+    display: inline !important;
+    text-align: left !important;
 }
 
 /* Answer Review / Result Details, mobile only, ALL panels (Super Admin,
@@ -8582,8 +8607,32 @@ form .status-badge.status-published:hover {
     font-size: .85rem;
     line-height: 1.45;
     color: var(--ink);
+    white-space: nowrap;
+    overflow-x: auto;
     cursor: text;
     transition: border-color .18s ease, box-shadow .18s ease;
+}
+
+/* Options are a single answer line. CKEditor can leave equations or pasted
+   text in separate paragraph blocks; keep those blocks flowing in the compact
+   option preview just like the explanation editor's inline math. */
+.hybrid-option-preview p,
+.hybrid-option-preview > div {
+    display: inline-block !important;
+    vertical-align: baseline;
+    margin: 0 !important;
+}
+
+.hybrid-option-preview mjx-container {
+    display: inline !important;
+    width: auto !important;
+    margin: 0 0.15em !important;
+    vertical-align: middle;
+}
+
+.hybrid-option-preview mjx-math {
+    display: inline !important;
+    text-align: left !important;
 }
 
 .hybrid-option-preview:hover {
@@ -8688,6 +8737,12 @@ form .status-badge.status-published:hover {
     margin: 0 0 4px;
 }
 
+.option-html > p,
+.option-html > div {
+    display: contents !important;
+    margin: 0 !important;
+}
+
 .option-html > :last-child {
     margin-bottom: 0;
 }
@@ -8707,6 +8762,15 @@ form .status-badge.status-published:hover {
     max-height: 220px;
     height: auto;
     border-radius: 8px;
+}
+
+/* Fractions copied from rendered MathJax can be small bitmap images; keep
+   those inline so a comma-separated option stays on one line. */
+.option-html img.option-inline-math-image {
+    display: inline-block !important;
+    max-width: none;
+    max-height: 2.8em;
+    vertical-align: middle;
 }
 
 .hybrid-option-preview img {

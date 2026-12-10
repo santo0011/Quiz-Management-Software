@@ -2,6 +2,10 @@
 
 namespace App\Support;
 
+use DOMDocument;
+use DOMElement;
+use DOMXPath;
+
 /**
  * Answer options come in two stored formats: legacy plain text (everything
  * saved before the rich option editor, rendered escaped) and sanitized
@@ -45,7 +49,14 @@ class OptionContent
             return '';
         }
 
-        return self::isHtml($clean) ? $clean : '<p>'.$clean.'</p>';
+        if (! self::isHtml($clean)) {
+            $clean = '<p>'.$clean.'</p>';
+        }
+
+        // Store plain answer content as a single paragraph. This prevents
+        // separate CKEditor paragraphs from reappearing as separate rows in
+        // every place the option is rendered.
+        return self::mergeParagraphs($clean);
     }
 
     public static function isBlank(?string $value): bool
@@ -67,8 +78,136 @@ class OptionContent
 
     public static function toHtml(?string $value): string
     {
-        return self::isHtml($value)
-            ? HtmlSanitizer::sanitize($value, self::EXCLUDED_TAGS)
-            : e((string) $value);
+        if (! self::isHtml($value)) {
+            $plainText = self::inlineMathDelimiters((string) $value);
+            $plainText = preg_replace('/\s*\R\s*/u', ' ', $plainText) ?? $plainText;
+
+            return e($plainText);
+        }
+
+        $html = HtmlSanitizer::sanitize($value, self::EXCLUDED_TAGS);
+
+        // MCQ choices are displayed as one continuous line. Editors may save
+        // each inserted equation in its own paragraph and may use display-math
+        // delimiters; merge paragraph-only content and make those equations
+        // inline before every option preview is rendered.
+        $html = self::inlineMathDelimiters($html);
+
+        return self::markInlineMathImages(self::mergeParagraphs($html));
+    }
+
+    /**
+     * MathJax clipboard HTML can arrive as small bitmap images instead of
+     * LaTeX. Keep fraction-sized images inline with punctuation and text.
+     */
+    private static function markInlineMathImages(string $html): string
+    {
+        if (! str_contains($html, '<img')) {
+            return $html;
+        }
+
+        $document = new DOMDocument;
+        libxml_use_internal_errors(true);
+        $document->loadHTML(
+            '<?xml encoding="utf-8"?><div id="__option_root__">'.$html.'</div>',
+            LIBXML_NOERROR | LIBXML_NOWARNING,
+        );
+        libxml_clear_errors();
+
+        $root = (new DOMXPath($document))->query('//*[@id="__option_root__"]')->item(0);
+        if (! $root instanceof DOMElement) {
+            return $html;
+        }
+
+        foreach ((new DOMXPath($document))->query('.//img', $root) as $image) {
+            if (! $image instanceof DOMElement) {
+                continue;
+            }
+
+            $width = (int) $image->getAttribute('width');
+            $height = (int) $image->getAttribute('height');
+            if ($width < 1 || $height < 1 || $width > 64 || $height > 80 || $height <= $width) {
+                continue;
+            }
+
+            $classes = preg_split('/\\s+/', trim($image->getAttribute('class'))) ?: [];
+            $classes[] = 'option-inline-math-image';
+            $image->setAttribute('class', implode(' ', array_unique(array_filter($classes))));
+        }
+
+        $output = '';
+        foreach (iterator_to_array($root->childNodes) as $child) {
+            $output .= $document->saveHTML($child);
+        }
+
+        return $output;
+    }
+
+    private static function inlineMathDelimiters(string $content): string
+    {
+        $content = preg_replace_callback(
+            '/\\\\\[([\s\S]*?)\\\\\]/',
+            static fn (array $match): string => '\\('.$match[1].'\\)',
+            $content,
+        ) ?? $content;
+
+        return preg_replace_callback(
+            '/\$\$([\s\S]*?)\$\$/',
+            static fn (array $match): string => '\\('.$match[1].'\\)',
+            $content,
+        ) ?? $content;
+    }
+
+    private static function mergeParagraphs(string $html): string
+    {
+        if (! preg_match('/<\/(?:p|div)>/i', $html)) {
+            return $html;
+        }
+
+        $document = new DOMDocument;
+        libxml_use_internal_errors(true);
+        $document->loadHTML(
+            '<?xml encoding="utf-8"?><div id="__option_root__">'.$html.'</div>',
+            LIBXML_NOERROR | LIBXML_NOWARNING,
+        );
+        libxml_clear_errors();
+
+        $root = (new DOMXPath($document))->query('//*[@id="__option_root__"]')->item(0);
+
+        if (! $root instanceof DOMElement) {
+            return $html;
+        }
+
+        $paragraphs = [];
+        foreach ($root->childNodes as $child) {
+            if ($child instanceof DOMElement) {
+                $paragraphs[] = $child;
+            } elseif (trim($child->textContent) !== '') {
+                return $html;
+            }
+        }
+
+        if (count($paragraphs) < 2 || array_filter(
+            $paragraphs,
+            static fn (DOMElement $paragraph): bool => ! in_array(strtolower($paragraph->tagName), ['p', 'div'], true),
+        )) {
+            return $html;
+        }
+
+        $first = array_shift($paragraphs);
+        foreach ($paragraphs as $paragraph) {
+            $first->appendChild($document->createTextNode(' '));
+            while ($paragraph->firstChild) {
+                $first->appendChild($paragraph->firstChild);
+            }
+            $paragraph->parentNode?->removeChild($paragraph);
+        }
+
+        $output = '';
+        foreach (iterator_to_array($root->childNodes) as $child) {
+            $output .= $document->saveHTML($child);
+        }
+
+        return trim($output);
     }
 }

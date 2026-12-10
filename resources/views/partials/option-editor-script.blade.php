@@ -89,6 +89,54 @@
             return isHtml(value) ? isBlankHtml(value) : (value || '').trim() === '';
         }
 
+        // Convert copied MathJax output back to source math before CKEditor
+        // inserts it. Rendering every copied fraction as a display block was
+        // what made the pieces of an answer option stack on separate lines.
+        function mathMlToLatex(node) {
+            if (! node) return '';
+            var tag = (node.localName || '').toLowerCase();
+            var children = Array.from(node.children || []);
+            var childLatex = function (child) { return mathMlToLatex(child); };
+
+            if (tag === 'mfrac' || tag === 'mjx-mfrac') {
+                if (tag === 'mjx-mfrac') {
+                    var numerator = node.querySelector('mjx-num');
+                    var denominator = node.querySelector('mjx-den');
+                    if (numerator && denominator) {
+                        return '\\frac{' + childLatex(numerator) + '}{' + childLatex(denominator) + '}';
+                    }
+                }
+                return '\\frac{' + childLatex(children[0]) + '}{' + childLatex(children[1]) + '}';
+            }
+            if (tag === 'msup' || tag === 'mjx-msup') return childLatex(children[0]) + '^{' + childLatex(children[1]) + '}';
+            if (tag === 'msub' || tag === 'mjx-msub') return childLatex(children[0]) + '_{' + childLatex(children[1]) + '}';
+            if (tag === 'msqrt' || tag === 'mjx-msqrt') return '\\sqrt{' + children.map(childLatex).join('') + '}';
+            if (tag === 'mroot') return '\\sqrt[' + childLatex(children[1]) + ']{' + childLatex(children[0]) + '}';
+            if (tag === 'mtext') return node.textContent || '';
+            if (children.length) return children.map(childLatex).join('');
+            return node.textContent || '';
+        }
+
+        function restoreMathJaxClipboard(html) {
+            var parsed = new DOMParser().parseFromString(html, 'text/html');
+            var containers = Array.from(parsed.body.querySelectorAll('mjx-container'));
+            if (! containers.length) return null;
+
+            containers.forEach(function (container) {
+                var mathNode = container.querySelector('mjx-assistive-mml math') || container.querySelector('mjx-math');
+                var latex = mathMlToLatex(mathNode).trim();
+                if (latex) container.replaceWith(parsed.createTextNode('\\(' + latex + '\\)'));
+            });
+
+            return inlineOptionMath(parsed.body.innerHTML);
+        }
+
+        function inlineOptionMath(html) {
+            return html
+                .replace(/\\\[([\s\S]*?)\\\]/g, '\\($1\\)')
+                .replace(/\$\$([\s\S]*?)\$\$/g, '\\($1\\)');
+        }
+
         // Legacy plain-text options are loaded into CKEditor as an escaped
         // paragraph; they are only rewritten as HTML if the user changes them.
         function toEditorHtml(value) {
@@ -98,6 +146,37 @@
             return (value || '').trim() === '' ? '' : '<p>' + escapeHtml(value).replace(/\r?\n/g, '<br>') + '</p>';
         }
 
+        // An MCQ answer is one continuous line. CKEditor normally serializes
+        // Enter as separate paragraphs, so merge paragraph-only option content
+        // before saving while keeping inline formatting, equations, and images.
+        function singleLineOptionHtml(html) {
+            var parsed = new DOMParser().parseFromString(html, 'text/html');
+            var blocks = Array.from(parsed.body.children);
+            var textBlocks = blocks.filter(function (node) {
+                return node.tagName === 'P' || node.tagName === 'DIV';
+            });
+
+            // Some CKEditor/math plugin combinations wrap each inserted
+            // equation in a div rather than a paragraph. Flatten those too so
+            // consecutive equations remain one continuous answer option.
+            if (textBlocks.length > 1 && textBlocks.length === blocks.length) {
+                var first = textBlocks[0];
+                textBlocks.slice(1).forEach(function (block) {
+                    first.appendChild(parsed.createTextNode(' '));
+                    while (block.firstChild) {
+                        first.appendChild(block.firstChild);
+                    }
+                    block.remove();
+                });
+            }
+
+            parsed.body.querySelectorAll('br').forEach(function (lineBreak) {
+                lineBreak.replaceWith(parsed.createTextNode(' '));
+            });
+
+            return inlineOptionMath(parsed.body.innerHTML);
+        }
+
         function typeset(element) {
             if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
                 if (typeof window.MathJax.typesetClear === 'function') {
@@ -105,6 +184,16 @@
                 }
                 window.MathJax.typesetPromise([element]).catch(function () {});
             }
+        }
+
+        function markInlineMathImages(element) {
+            element.querySelectorAll('img[width][height]').forEach(function (image) {
+                var width = Number(image.getAttribute('width'));
+                var height = Number(image.getAttribute('height'));
+                if (width > 0 && width <= 64 && height > width && height <= 80) {
+                    image.classList.add('option-inline-math-image');
+                }
+            });
         }
 
         function valueField(root) {
@@ -143,6 +232,7 @@
 
             if (isHtml(value)) {
                 preview.innerHTML = empty ? '' : value;
+                markInlineMathImages(preview);
                 typeset(preview);
             } else {
                 preview.textContent = value;
@@ -299,6 +389,31 @@
                 state.baseline = editor.getData();
                 state.sourceValue = valueField(root).value;
 
+                // Match the Explanation editor's MathJax clipboard handling,
+                // but force display equations to inline math for answer options.
+                editor.editing.view.document.on('clipboardInput', function (event, data) {
+                    var html = data.dataTransfer.getData('text/html') || '';
+                    if (! /mjx-container/i.test(html)) return;
+
+                    var restored = restoreMathJaxClipboard(html);
+                    if (! restored) return;
+
+                    event.stop();
+                    var fragment = editor.data.parse(inlineOptionMath(restored));
+                    editor.model.change(function () {
+                        editor.model.insertContent(fragment);
+                    });
+                }, { priority: 'high' });
+
+                // Keep Enter on the same answer line, matching the question
+                // Math Equation mode's newline-to-space behavior.
+                editor.keystrokes.set('Enter', function (data, cancel) {
+                    editor.model.change(function (writer) {
+                        writer.insertText(' ', editor.model.document.selection);
+                    });
+                    cancel();
+                });
+
                 if (window.QuizEditorKit && typeof window.QuizEditorKit.initUnderlineToolFor === 'function') {
                     window.QuizEditorKit.initUnderlineToolFor(editor);
                 }
@@ -400,8 +515,8 @@
                 return;
             }
 
-            var data = state.editor.getData();
-            if (data === state.baseline) {
+            var data = singleLineOptionHtml(state.editor.getData());
+            if (data === state.baseline && data === valueField(root).value) {
                 return;
             }
 
@@ -458,7 +573,8 @@
                     return;
                 }
                 moveSelectionToEnd(editor);
-                var source = html || (text ? '<p>' + escapeHtml(text).replace(/\r?\n/g, '<br>') + '</p>' : '');
+                var restored = html ? restoreMathJaxClipboard(html) : null;
+                var source = inlineOptionMath(restored || html || (text ? '<p>' + escapeHtml(text).replace(/\r?\n/g, '<br>') + '</p>' : ''));
                 if (source) {
                     editor.model.insertContent(editor.data.toModel(editor.data.processor.toView(source)));
                 }
